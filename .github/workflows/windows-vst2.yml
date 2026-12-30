@@ -47,7 +47,9 @@ jobs:
           $pluginRoot = Join-Path $ws "oi grandad\CIExports\vst3"
 
           $projectFolder = @("VisualStudio2022", "VisualStudio2026") | Where-Object {
-            Test-Path (Join-Path $pluginRoot "Builds\$_\oi grandad_SharedCode.vcxproj")
+            $buildDir = Join-Path $pluginRoot "Builds\$_"
+            (Test-Path (Join-Path $buildDir "oi grandad_SharedCode.vcxproj")) -and
+              (Test-Path (Join-Path $buildDir "oi grandad_VST3.vcxproj"))
           } | Select-Object -First 1
           if (-not $projectFolder) {
             throw "No Visual Studio export found."
