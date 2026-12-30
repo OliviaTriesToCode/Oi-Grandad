@@ -45,9 +45,9 @@ void WaveformComponent::paint(juce::Graphics& g)
         juce::SpinLock::ScopedLockType lock(processor.getModelLock());
         bufferCopy.makeCopyOf(processor.getBufferUnsafe(), true);
         sliceCopy = processor.getSlices();
-        selection = processor.getSelection();
         grainMs = processor.getParameters().getRawParameterValue("grainMs")->load();
     }
+    selection = processor.getSelection();
 
     const int numSamples = bufferCopy.getNumSamples();
     if (numSamples <= 0)
@@ -241,12 +241,15 @@ void SampleSlicerAudioProcessorEditor::timerCallback()
                      juce::dontSendNotification);
     updatePlayButton();
 
-    juce::SpinLock::ScopedLockType lock(processor.getModelLock());
-    const auto& buffer = processor.getBufferUnsafe();
     const auto selection = processor.getSelection();
+    int numBufferSamples = 0;
+    {
+        juce::SpinLock::ScopedLockType lock(processor.getModelLock());
+        numBufferSamples = processor.getBufferUnsafe().getNumSamples();
+    }
     const double sr = processor.getHostSampleRate();
     const float grainMs = processor.getParameters().getRawParameterValue("grainMs")->load();
-    if (buffer.getNumSamples() > 0 && sr > 0.0)
+    if (numBufferSamples > 0 && sr > 0.0)
     {
         const double duration = selection.getLength() / sr;
         const int count = juce::jmax(0, (int) std::ceil(duration / (grainMs / 1000.0)));

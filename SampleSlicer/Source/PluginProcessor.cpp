@@ -54,9 +54,6 @@ void SampleSlicerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     }
 
     const int numSamples = buffer.getNumSamples();
-    juce::AudioBuffer<float> passthrough;
-    passthrough.makeCopyOf(buffer, true);
-
     if (recording.load())
     {
         juce::SpinLock::ScopedLockType lock(modelLock);
@@ -101,14 +98,6 @@ void SampleSlicerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
             ++pos;
         }
         playPosition.store(pos);
-    }
-    else
-    {
-        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-        {
-            for (int i = 0; i < numSamples; ++i)
-                buffer.setSample(channel, i, passthrough.getSample(channel, i));
-        }
     }
 }
 
@@ -357,12 +346,6 @@ void SampleSlicerAudioProcessor::transientSlice()
 
 double SampleSlicerAudioProcessor::getHostBpm() const
 {
-    if (auto* playHead = getPlayHead())
-    {
-        juce::AudioPlayHead::CurrentPositionInfo position;
-        if (playHead->getCurrentPosition(position))
-            return juce::jmax(1.0, position.bpm);
-    }
     return lastHostBpm.load();
 }
 
