@@ -64,10 +64,10 @@ jobs:
 
           foreach ($p in @($vst2Proj, $sharedProj)) {
             $c = Get-Content -Raw -LiteralPath $p
-            $c = $c.Replace('\Users\rick\Documents\GitHub\HISE', $hise)
-            $c = $c.Replace('/Users/rick/Documents/GitHub/HISE', $hise)
             $c = $c.Replace('\Users\rick\Documents\GitHub\HISE\JUCE\modules\juce_audio_processors\format_types\VST3_SDK', 'C:\VST2_SDK')
             $c = $c.Replace('\Users\rick\Documents\GitHub\HISE\tools\SDK\VST3 SDK', 'C:\VST2_SDK')
+            $c = $c.Replace('\Users\rick\Documents\GitHub\HISE', $hise)
+            $c = $c.Replace('/Users/rick/Documents/GitHub/HISE', $hise)
             $c = $c.Replace('%FFT_HEADER_PATH%;', '')
             $c = $c.Replace('%FFT_LINKER_FLAGS%', '')
             $c = $c.Replace('%WIN_STATIC_LIBS%', '')
@@ -79,6 +79,9 @@ jobs:
             $c = $c.Replace('JucePlugin_Build_VST=0', 'JucePlugin_Build_VST=1')
             $c = $c.Replace('JucePlugin_Build_VST3=1', 'JucePlugin_Build_VST3=0')
             $c = $c.Replace('<PlatformToolset>v145</PlatformToolset>', '<PlatformToolset>v143</PlatformToolset>')
+            if ($p -eq $vst2Proj -and -not $c.Contains('C:\VST2_SDK')) {
+              throw "VST2 SDK include path was not applied to the plugin project."
+            }
             Set-Content -LiteralPath $p -Value $c -NoNewline
           }
 
