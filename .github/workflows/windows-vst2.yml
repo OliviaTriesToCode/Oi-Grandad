@@ -1,0 +1,133 @@
+name: Windows VST2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows-vst2:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify HISE checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $expected = (git ls-tree HEAD HISE | ForEach-Object { ($_ -split '\s+')[2] })
+          $actual = (git -C HISE rev-parse HEAD).Trim()
+          if ($actual -ne $expected) {
+            throw "HISE submodule revision mismatch."
+          }
+
+      - name: Apply HISE audio safety patches
+        run: python tools/apply_hise_audio_safety.py
+
+      - name: Install VST2 SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git clone --depth 1 https://github.com/R-Tur/VST_SDK_2.4.git C:\VST2_SDK
+          if (-not (Test-Path "C:\VST2_SDK\pluginterfaces\vst2.x\aeffect.h")) {
+            throw "VST2 SDK headers were not downloaded."
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Generate and patch VST2 project
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ws = $env:GITHUB_WORKSPACE
+          $hise = Join-Path $ws "HISE"
+          $pluginRoot = Join-Path $ws "oi grandad\CIExports\vst3"
+
+          $projectFolder = @("VisualStudio2026", "VisualStudio2022") | Where-Object {
+            Test-Path (Join-Path $pluginRoot "Builds\$_\oi grandad_SharedCode.vcxproj")
+          } | Select-Object -First 1
+          if (-not $projectFolder) {
+            throw "No Visual Studio export found."
+          }
+
+          $buildDir = Join-Path $pluginRoot "Builds\$projectFolder"
+          $vst3Proj = Join-Path $buildDir "oi grandad_VST3.vcxproj"
+          $vst2Proj = Join-Path $buildDir "oi grandad_VST2.vcxproj"
+          $sharedProj = Join-Path $buildDir "oi grandad_SharedCode.vcxproj"
+
+          Copy-Item -LiteralPath $vst3Proj -Destination $vst2Proj -Force
+
+          foreach ($p in @($vst2Proj, $sharedProj)) {
+            $c = Get-Content -Raw -LiteralPath $p
+            $c = $c.Replace('\Users\rick\Documents\GitHub\HISE', $hise)
+            $c = $c.Replace('/Users/rick/Documents/GitHub/HISE', $hise)
+            $c = $c.Replace('\Users\rick\Documents\GitHub\HISE\JUCE\modules\juce_audio_processors\format_types\VST3_SDK', 'C:\VST2_SDK')
+            $c = $c.Replace('\Users\rick\Documents\GitHub\HISE\tools\SDK\VST3 SDK', 'C:\VST2_SDK')
+            $c = $c.Replace('%FFT_HEADER_PATH%;', '')
+            $c = $c.Replace('%FFT_LINKER_FLAGS%', '')
+            $c = $c.Replace('%WIN_STATIC_LIBS%', '')
+            $c = $c.Replace('%WIN_STATIC_LIB_FOLDER_R64%;', '')
+            $c = $c.Replace('%WIN_STATIC_LIB_FOLDER_D64%;', '')
+            $c = $c.Replace('%PREBUILD_COMMAND%;', '')
+            $c = $c.Replace('%PREBUILD_COMMAND%', '')
+            $c = $c.Replace('WIN32;_WINDOWS;', 'WIN32;_WINDOWS;NOMINMAX;')
+            $c = $c.Replace('JucePlugin_Build_VST=0', 'JucePlugin_Build_VST=1')
+            $c = $c.Replace('JucePlugin_Build_VST3=1', 'JucePlugin_Build_VST3=0')
+            Set-Content -LiteralPath $p -Value $c -NoNewline
+          }
+
+          $c = Get-Content -Raw -LiteralPath $vst2Proj
+          $c = $c.Replace('<TargetExt>.vst3</TargetExt>', '<TargetExt>.dll</TargetExt>')
+          $c = $c.Replace('Compiled\VST3', 'Compiled\VST2')
+          $c = $c.Replace('VST3\', 'VST2\')
+          $c = $c.Replace('oi grandad Debug.vst3', 'oi grandad Debug.dll')
+          $c = $c.Replace('oi grandad.vst3', 'oi grandad.dll')
+          $c = $c.Replace('<PlatformToolset>v145</PlatformToolset>', '<PlatformToolset>v143</PlatformToolset>')
+
+          $vst2Wrapper = '..\..\JuceLibraryCode\include_juce_audio_plugin_client_VST2.cpp'
+          if ($c -notmatch [regex]::Escape($vst2Wrapper)) {
+            $c = $c.Replace(
+              '    <ClCompile Include="..\..\JuceLibraryCode\include_juce_audio_plugin_client_VST3.cpp"/>',
+              '    <ClCompile Include="..\..\JuceLibraryCode\include_juce_audio_plugin_client_VST3.cpp"/>' + "`r`n    <ClCompile Include=`"$vst2Wrapper`"/>"
+            )
+          }
+          Set-Content -LiteralPath $vst2Proj -Value $c -NoNewline
+
+      - name: Build VST2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pluginRoot = Join-Path $env:GITHUB_WORKSPACE "oi grandad\CIExports\vst3"
+          $projectFolder = @("VisualStudio2026", "VisualStudio2022") | Where-Object {
+            Test-Path (Join-Path $pluginRoot "Builds\$_\oi grandad_VST2.vcxproj")
+          } | Select-Object -First 1
+          $buildDir = Join-Path $pluginRoot "Builds\$projectFolder"
+          $shared = Join-Path $buildDir "oi grandad_SharedCode.vcxproj"
+          $vst2 = Join-Path $buildDir "oi grandad_VST2.vcxproj"
+
+          msbuild $shared /m /t:Build /p:Configuration=Release /p:Platform=x64 /p:PreferredToolArchitecture=x64
+          if ($LASTEXITCODE -ne 0) { throw "Shared-code build failed." }
+          msbuild $vst2 /m /t:Build /p:Configuration=Release /p:Platform=x64 /p:PreferredToolArchitecture=x64
+          if ($LASTEXITCODE -ne 0) { throw "VST2 build failed." }
+
+      - name: Package VST2
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Path $env:GITHUB_WORKSPACE "oi grandad" -Recurse -Filter *.dll -File |
+            Where-Object { $_.Name -match '^oi grandad|^oi_grandad|^oi-grandad' } |
+            Select-Object -First 1
+          if (-not $dll) {
+            throw "No Oi-Grandad VST2 DLL was produced."
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -LiteralPath $dll.FullName -Destination "dist\oi grandad.dll" -Force
+          Get-ChildItem dist
+
+      - name: Upload VST2
+        uses: actions/upload-artifact@v4
+        with:
+          name: oi-grandad-vst2-x64
+          path: dist/*.dll
