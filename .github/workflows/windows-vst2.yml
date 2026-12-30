@@ -5,7 +5,7 @@ on:
 
 jobs:
   windows-vst2:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +46,7 @@ jobs:
           $hise = Join-Path $ws "HISE"
           $pluginRoot = Join-Path $ws "oi grandad\CIExports\vst3"
 
-          $projectFolder = @("VisualStudio2026", "VisualStudio2022") | Where-Object {
+          $projectFolder = @("VisualStudio2022", "VisualStudio2026") | Where-Object {
             Test-Path (Join-Path $pluginRoot "Builds\$_\oi grandad_SharedCode.vcxproj")
           } | Select-Object -First 1
           if (-not $projectFolder) {
@@ -101,7 +101,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $pluginRoot = Join-Path $env:GITHUB_WORKSPACE "oi grandad\CIExports\vst3"
-          $projectFolder = @("VisualStudio2026", "VisualStudio2022") | Where-Object {
+          $projectFolder = @("VisualStudio2022", "VisualStudio2026") | Where-Object {
             Test-Path (Join-Path $pluginRoot "Builds\$_\oi grandad_VST2.vcxproj")
           } | Select-Object -First 1
           $buildDir = Join-Path $pluginRoot "Builds\$projectFolder"
