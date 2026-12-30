@@ -2,6 +2,8 @@ name: Windows VST2
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   windows-vst2:
@@ -121,7 +123,8 @@ jobs:
       - name: Package VST2
         shell: pwsh
         run: |
-          $dll = Get-ChildItem -Path $env:GITHUB_WORKSPACE "oi grandad" -Recurse -Filter *.dll -File |
+          $searchRoot = Join-Path $env:GITHUB_WORKSPACE "oi grandad"
+          $dll = Get-ChildItem -LiteralPath $searchRoot -Recurse -Filter *.dll -File |
             Where-Object { $_.Name -match '^oi grandad|^oi_grandad|^oi-grandad' } |
             Select-Object -First 1
           if (-not $dll) {
