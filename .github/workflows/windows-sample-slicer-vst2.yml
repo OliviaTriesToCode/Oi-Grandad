@@ -1,0 +1,55 @@
+name: Windows Sample Slicer VST2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "SampleSlicer/**"
+      - ".github/workflows/windows-sample-slicer-vst2.yml"
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install VST2 SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git clone --depth 1 https://github.com/R-Tur/VST_SDK_2.4.git C:\VST2_SDK
+          if (-not (Test-Path "C:\VST2_SDK\pluginterfaces\vst2.x\aeffect.h")) {
+              throw "VST2 SDK headers were not downloaded."
+          }
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S SampleSlicer -B build -G "Visual Studio 17 2022" -A x64 `
+            -DVST2_SDK_DIR=C:\VST2_SDK `
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config Release --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem build -Recurse -Filter *.dll -File |
+            Where-Object { $_.Name -match "SampleSlicer" } |
+            Select-Object -First 1
+          if (-not $dll) {
+              throw "No Sample Slicer VST2 DLL was produced."
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -LiteralPath $dll.FullName -Destination "dist\Sample Slicer.dll" -Force
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-slicer-vst2-x64
+          path: dist/*.dll
