@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: |
           $dll = Get-ChildItem build -Recurse -Filter *.dll -File |
-            Where-Object { $_.Name -match "SampleSlicer" } |
+            Where-Object { $_.Name -match "Sample.?Slicer" } |
             Select-Object -First 1
           if (-not $dll) {
               throw "No Sample Slicer VST2 DLL was produced."
