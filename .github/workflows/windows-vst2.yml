@@ -78,6 +78,7 @@ jobs:
             $c = $c.Replace('WIN32;_WINDOWS;', 'WIN32;_WINDOWS;NOMINMAX;')
             $c = $c.Replace('JucePlugin_Build_VST=0', 'JucePlugin_Build_VST=1')
             $c = $c.Replace('JucePlugin_Build_VST3=1', 'JucePlugin_Build_VST3=0')
+            $c = $c.Replace('<PlatformToolset>v145</PlatformToolset>', '<PlatformToolset>v143</PlatformToolset>')
             Set-Content -LiteralPath $p -Value $c -NoNewline
           }
 
@@ -87,7 +88,6 @@ jobs:
           $c = $c.Replace('VST3\', 'VST2\')
           $c = $c.Replace('oi grandad Debug.vst3', 'oi grandad Debug.dll')
           $c = $c.Replace('oi grandad.vst3', 'oi grandad.dll')
-          $c = $c.Replace('<PlatformToolset>v145</PlatformToolset>', '<PlatformToolset>v143</PlatformToolset>')
 
           $vst2Wrapper = '..\..\JuceLibraryCode\include_juce_audio_plugin_client_VST2.cpp'
           if ($c -notmatch [regex]::Escape($vst2Wrapper)) {
